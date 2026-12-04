@@ -1,0 +1,10 @@
+node_modules/
+.forge/
+build/
+.DS_Store
+.idea/
+.env*
+# Private planning notes and copied hackathon text: not published
+CONCEPT.md
+Atlassian Codegeist Hackathon.*
+Codegeist 2026 Hackathon Rules .*

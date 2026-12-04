@@ -1,0 +1,187 @@
+modules:
+  # Finance's view: the close cockpit, shown as a page inside a Jira project
+  # (the finance close project).
+  jira:projectPage:
+    - key: cc-cockpit
+      title: Clean Close
+      resource: ui/cockpit
+      resolver:
+        function: resolver
+
+  # Shown on every work item. It renders differently on finance close tasks
+  # than on engineering tickets.
+  jira:issuePanel:
+    - key: cc-panel
+      title: Clean Close
+      resource: ui/panel
+      resolver:
+        function: resolver
+      icon: https://developer.atlassian.com/platform/forge/images/issue-panel-icon.svg
+
+  # Setup: financial-systems map, close calendar, freeze rules.
+  jira:adminPage:
+    - key: cc-setup
+      title: Clean Close setup
+      resource: ui/setup
+      resolver:
+        function: resolver
+
+  # Sample engineering data for the demo company. Registering as a dev-tool
+  # provider lets the seeder push pull requests, builds and deployments into
+  # Jira (and so into the Teamwork Graph) on sites with no real dev tools.
+  devops:developmentInfoProvider:
+    - key: cc-sample-devinfo
+      name:
+        value: Clean Close sample data
+      homeUrl: https://example.com/clean-close
+  devops:buildInfoProvider:
+    - key: cc-sample-builds
+      name:
+        value: Clean Close sample data
+      homeUrl: https://example.com/clean-close
+  devops:deploymentInfoProvider:
+    - key: cc-sample-deployments
+      name:
+        value: Clean Close sample data
+      homeUrl: https://example.com/clean-close
+
+  # Rovo: a close-risk agent with read-only actions over the engine's results.
+  rovo:agent:
+    - key: cc-agent
+      name: Clean Close
+      description: Tells finance which engineering incidents, bugs and production changes put the month-end close at risk, and the evidence for each change.
+      prompt: resource:rovo;prompt.txt
+      conversationStarters:
+        - What's threatening this month's close?
+        - Which changes still need controller sign-off?
+        - Draft the controller's close-risk summary
+        - Does this work item affect the close?
+        - Publish this close's evidence pack
+      actions:
+        - cc-close-status
+        - cc-check-item
+        - cc-pending-signoffs
+        - cc-build-evidence-pack
+
+  action:
+    - key: cc-close-status
+      name: Get close status
+      function: rovo-close-status
+      actionVerb: GET
+      description: The close in focus (period, working day, frozen services), close tasks at risk with the incidents and bugs behind them and engineering's answers, and production changes with their control exceptions.
+      inputs:
+        period:
+          title: Period
+          type: string
+          required: false
+          description: Ignored for now; always the close Clean Close is focused on (the running close, else the last one).
+    - key: cc-check-item
+      name: Check a work item
+      function: rovo-check-item
+      actionVerb: GET
+      description: What Clean Close recorded about one work item - a close task's risk, an incident or bug's finding and impact answer, or a change's control checks. Uses the work item in view if no key is given.
+      inputs:
+        issueKey:
+          title: Work item key
+          type: string
+          required: false
+          description: The Jira work item key, such as BILL-4 or FIN-1. Leave empty to use the work item the user is viewing.
+    - key: cc-pending-signoffs
+      name: List changes awaiting sign-off
+      function: rovo-pending-signoffs
+      actionVerb: GET
+      description: Production changes to financial systems shipped during the close freeze that still need controller sign-off, with their other exceptions and how to sign off.
+      inputs:
+        period:
+          title: Period
+          type: string
+          required: false
+          description: Ignored for now; always the close Clean Close is focused on.
+
+    - key: cc-build-evidence-pack
+      name: Build the evidence pack
+      function: rovo-evidence-pack
+      actionVerb: CREATE
+      description: Freezes the close's evidence (close memo and ITGC change list) into a hashed snapshot and publishes it as a Confluence page. Only run when the user asks for the evidence pack.
+      inputs:
+        period:
+          title: Period
+          type: string
+          required: false
+          description: Ignored for now; always the close Clean Close is focused on.
+
+  # Apply database migrations on install and on every upgrade.
+  trigger:
+    - key: cc-lifecycle
+      function: migrate
+      events:
+        - avi:forge:installed:app
+        - avi:forge:upgraded:app
+    # Incidents and bugs: evaluate close risk as soon as they're raised or change.
+    - key: cc-on-issue
+      function: on-issue
+      events:
+        - avi:jira:created:issue
+        - avi:jira:updated:issue
+
+  sql:
+    - key: main
+      engine: mysql
+
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: migrate
+      handler: index.migrate
+    - key: on-issue
+      handler: index.onIssue
+    - key: rovo-close-status
+      handler: index.rovoCloseStatus
+    - key: rovo-check-item
+      handler: index.rovoCheckItem
+    - key: rovo-pending-signoffs
+      handler: index.rovoPendingSignoffs
+    - key: rovo-evidence-pack
+      handler: index.rovoBuildEvidencePack
+
+resources:
+  - key: ui
+    path: static/ui/build
+    entry:
+      cockpit: cockpit.html
+      panel: panel.html
+      setup: setup.html
+  - key: rovo
+    path: static/rovo
+
+permissions:
+  scopes:
+    - read:jira-work
+    # Impact-question comments, and the demo seeder creating close tasks.
+    - write:jira-work
+    # Demo seeder creates the finance and engineering demo projects.
+    - manage:jira-project
+    - manage:jira-configuration
+    # Demo seeder pushes sample pull requests, builds and deployments.
+    - write:dev-info:jira
+    - write:build-info:jira
+    - write:deployment-info:jira
+    # Evidence packs: published as Confluence pages, as the signed-in user.
+    - read:space:confluence
+    - write:page:confluence
+    # Teamwork Graph (read-only). One scope per object type a query touches.
+    - read:graph:issue:jira
+    - read:graph:deployment:external
+    - read:graph:pull-request:external
+    - read:graph:user:atlassian
+    - read:graph:build:external
+    - read:graph:commit:external
+    - read:graph:branch:external
+    - read:graph:repository:external
+
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/0ee1d3ef-90e4-4b2f-bf44-1151ec92db6a
