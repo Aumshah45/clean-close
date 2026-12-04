@@ -6,7 +6,7 @@ Clean Close is a Forge app for Atlassian Jira and Confluence, built by Aum Shah 
 
 ## Summary
 
-Clean Close runs entirely on Atlassian Forge and is eligible for Atlassian's *Runs on Atlassian* program. It makes **no calls to services outside Atlassian**, has **no servers of its own** and uses **no third-party analytics or AI**. The developer never receives a copy of your data.
+Clean Close runs entirely on Atlassian Forge and is eligible for Atlassian's *Runs on Atlassian* program. It makes **no calls to services outside Atlassian**, has **no servers of its own** and uses **no third-party analytics or AI**. The developer does not receive a copy of your data, apart from app logs as described below.
 
 ## What the app reads
 
@@ -40,6 +40,10 @@ This data stays inside Atlassian's infrastructure, in the data residency locatio
 - comments on incidents and bugs that affect the close (the impact questions);
 - Confluence pages, only when a user generates an evidence pack, created as that user;
 - for the optional demo only: two Jira projects, work items labelled `clean-close-demo`, one incident, and sample development data labelled "(sample)".
+
+## App logs
+
+Forge keeps the app's logs, such as error messages and diagnostics. These can include work item keys and error details. If your site shares log access, the developer can read these logs in Atlassian's developer console, only to troubleshoot problems. A site admin can turn log sharing off, or view and download the logs, at admin.atlassian.com.
 
 ## Retention and deletion
 
